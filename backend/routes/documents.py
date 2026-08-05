@@ -19,6 +19,44 @@ class URLAdd(BaseModel):
     url: str
     tags: List[str] = []
 
+
+def extract_ole_text(file_path: str) -> str:
+    try:
+        import olefile
+        ole = olefile.OleFileIO(file_path)
+        if not ole.exists("WordDocument"):
+            ole.close()
+            return ""
+        raw = ole.openstream("WordDocument").read()
+        ole.close()
+        parts = []
+        i = 0
+        while i < len(raw) - 1:
+            if raw[i] == 0x0d and i + 2 < len(raw) and raw[i+1] == 0x00:
+                i += 2
+                chunk = bytearray()
+                while i < len(raw) - 1:
+                    lo, hi = raw[i], raw[i+1]
+                    if lo == 0x0d and hi == 0x00:
+                        break
+                    chunk.append(lo)
+                    chunk.append(hi)
+                    i += 2
+                try:
+                    text = chunk.decode("utf-16-le")
+                    text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', '', text)
+                    if len(text.strip()) > 1:
+                        parts.append(text)
+                except Exception:
+                    pass
+            else:
+                i += 1
+        result = "\n".join(parts)
+        return result[:50000] if len(result) > 20 else ""
+    except Exception:
+        return ""
+
+
 @router.get("")
 async def list_documents(type: Optional[str] = None, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
     q = select(Document).where(Document.user_id == user.id).order_by(Document.created_at.desc())
@@ -62,12 +100,27 @@ async def upload_file(file: UploadFile = File(...), db: AsyncSession = Depends(g
     text = ""
     if ext == "pdf":
         from PyPDF2 import PdfReader
-        reader = PdfReader(file_path)
-        text = "\n".join(p.extract_text() or "" for p in reader.pages)[:50000]
+        from PyPDF2.errors import PdfReadError
+        try:
+            reader = PdfReader(file_path)
+            text = "\n".join((p.extract_text() or "") for p in reader.pages)[:50000]
+        except Exception:
+            try:
+                from pdfminer.high_level import extract_text as pm_extract
+                text = pm_extract(file_path)[:50000]
+            except Exception:
+                text = ""
     elif ext == "docx":
         from docx import Document as DocxDocument
-        d = DocxDocument(file_path)
-        text = "\n".join(p.text for p in d.paragraphs)[:50000]
+        from docx.opc.exceptions import PackageNotFoundError
+        try:
+            d = DocxDocument(file_path)
+            text = "\n".join(p.text for p in d.paragraphs)[:50000]
+        except PackageNotFoundError:
+            text = extract_ole_text(file_path)
+            if not text:
+                os.remove(file_path)
+                raise HTTPException(status_code=400, detail="无法解析此文件内容，请用 Word 或 WPS 另存为 .docx 格式后重试")
     elif ext in ("md", "txt"):
         text = content.decode("utf-8", errors="replace")[:50000]
     elif ext == "doc":

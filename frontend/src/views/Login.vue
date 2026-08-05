@@ -9,6 +9,7 @@ const auth = useAuthStore()
 const mode = ref<'login' | 'register'>('login')
 const username = ref('')
 const password = ref('')
+const showPw = ref(false)
 const confirm = ref('')
 const error = ref('')
 const loading = ref(false)
@@ -53,11 +54,18 @@ async function submit() {
         </div>
         <div>
           <label class="text-sm text-gray-600 mb-1 block">密码</label>
-          <input v-model="password" type="password" class="input" placeholder="请输入密码" autocomplete="current-password" @keydown.enter="submit" />
+          <div class="relative">
+            <input v-model="password" :type="showPw ? 'text' : 'password'" class="input pr-10" placeholder="请输入密码" autocomplete="current-password" @keydown.enter="submit" />
+            <button type="button" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-sm px-1" @click="showPw = !showPw">
+              {{ showPw ? '🙈' : '👁' }}
+            </button>
+          </div>
         </div>
         <div v-if="mode === 'register'">
           <label class="text-sm text-gray-600 mb-1 block">确认密码</label>
-          <input v-model="confirm" type="password" class="input" placeholder="再次输入密码" autocomplete="new-password" @keydown.enter="submit" />
+          <div class="relative">
+            <input v-model="confirm" :type="showPw ? 'text' : 'password'" class="input pr-10" placeholder="再次输入密码" autocomplete="new-password" @keydown.enter="submit" />
+          </div>
         </div>
 
         <p v-if="error" class="text-sm text-red-600">{{ error }}</p>

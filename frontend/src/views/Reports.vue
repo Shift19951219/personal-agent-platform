@@ -6,11 +6,13 @@ const reports = ref<any[]>([])
 const searchQuery = ref('')
 const activeFilter = ref('')
 const editing = ref<{ id: string; content: string } | null>(null)
+const showGenerate = ref(false)
 
 onMounted(load)
 async function load() { const { data } = await reportsApi.list(); reports.value = data }
 
 async function generate(type: string) {
+  showGenerate.value = false
   const { data } = await reportsApi.generate(type)
   reports.value.unshift(data)
 }
@@ -26,10 +28,11 @@ async function saveEdit() {
 
 async function del(id: string) { if (!confirm('确认删除？')) return; await reportsApi.delete(id); load() }
 
-const typeLabel: Record<string, string> = { weekly: '周报', monthly: '月报', yearly: '年报' }
+const typeLabel: Record<string, string> = { daily: '日报', weekly: '周报', monthly: '月报', yearly: '年报' }
 
 const filterOptions = [
   { key: '', label: '全部' },
+  { key: 'daily', label: '日报' },
   { key: 'weekly', label: '周报' },
   { key: 'monthly', label: '月报' },
   { key: 'yearly', label: '年报' },
@@ -55,12 +58,13 @@ const filteredReports = computed(() => {
   <div class="max-w-4xl mx-auto min-h-full pb-8">
     <div class="page-header">
       <h1 class="page-title">报告中心</h1>
-      <div class="relative group">
-        <button class="btn-primary">+ 生成报告</button>
-        <div class="absolute right-0 top-full mt-1.5 bg-white border border-warm-200 rounded-lg shadow-lg py-1 min-w-[140px] hidden group-hover:block z-10">
-          <button @click="generate('weekly')" class="block w-full text-left px-4 py-2.5 text-sm hover:bg-warm-50">生成周报</button>
-          <button @click="generate('monthly')" class="block w-full text-left px-4 py-2.5 text-sm hover:bg-warm-50">生成月报</button>
-          <button @click="generate('yearly')" class="block w-full text-left px-4 py-2.5 text-sm hover:bg-warm-50">生成年报</button>
+      <div class="relative">
+        <button @click="showGenerate = !showGenerate" class="btn-primary">+ 生成报告</button>
+        <div v-if="showGenerate" class="absolute right-0 top-full mt-1.5 bg-white border border-warm-200 rounded-lg shadow-lg py-1 min-w-[140px] z-10">
+          <button @click="generate('daily')" class="block w-full text-left px-4 py-2.5 text-sm hover:bg-warm-50">📝 生成日报</button>
+          <button @click="generate('weekly')" class="block w-full text-left px-4 py-2.5 text-sm hover:bg-warm-50">🗓 生成周报</button>
+          <button @click="generate('monthly')" class="block w-full text-left px-4 py-2.5 text-sm hover:bg-warm-50">📆 生成月报</button>
+          <button @click="generate('yearly')" class="block w-full text-left px-4 py-2.5 text-sm hover:bg-warm-50">📊 生成年报</button>
         </div>
       </div>
     </div>
@@ -98,8 +102,8 @@ const filteredReports = computed(() => {
         <div class="flex items-center justify-between mb-4">
           <div class="flex items-center gap-3">
             <span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl"
-              :class="r.type === 'weekly' ? 'bg-amber-50' : r.type === 'monthly' ? 'bg-blue-50' : 'bg-green-50'">
-              {{ r.type === 'weekly' ? '🗓' : r.type === 'monthly' ? '📆' : '📊' }}
+              :class="r.type === 'daily' ? 'bg-purple-50' : r.type === 'weekly' ? 'bg-amber-50' : r.type === 'monthly' ? 'bg-blue-50' : 'bg-green-50'">
+              {{ r.type === 'daily' ? '📝' : r.type === 'weekly' ? '🗓' : r.type === 'monthly' ? '📆' : '📊' }}
             </span>
             <div>
               <span class="font-medium text-gray-800">{{ typeLabel[r.type] || r.type }}</span>

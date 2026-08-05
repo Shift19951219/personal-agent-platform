@@ -22,3 +22,12 @@ async def init_db():
             names = [r[1] for r in rows]
             if "user_id" not in names:
                 await conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN user_id VARCHAR(36)")
+        rows = await conn.exec_driver_sql("PRAGMA table_info(learnings)")
+        names = [r[1] for r in rows]
+        if "file_path" not in names:
+            await conn.exec_driver_sql("ALTER TABLE learnings ADD COLUMN file_path VARCHAR(1000) DEFAULT ''")
+        rows = await conn.exec_driver_sql("PRAGMA table_info(users)")
+        names = [r[1] for r in rows]
+        if "role" not in names:
+            await conn.exec_driver_sql("ALTER TABLE users ADD COLUMN role VARCHAR(20) DEFAULT 'user'")
+            await conn.exec_driver_sql("UPDATE users SET role = 'admin' WHERE id = (SELECT MIN(id) FROM users)")

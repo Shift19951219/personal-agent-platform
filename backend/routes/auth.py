@@ -23,6 +23,7 @@ class AuthRequest(BaseModel):
 class UserOut(BaseModel):
     id: str
     username: str
+    role: str = "user"
 
     class Config:
         from_attributes = True
@@ -92,7 +93,8 @@ async def register(data: AuthRequest, response: Response, db: AsyncSession = Dep
     if exists.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="用户名已存在")
     user_count = (await db.execute(select(func.count(User.id)))).scalar()
-    user = User(id=str(uuid.uuid4()), username=username, password_hash=hash_password(data.password))
+    role = "admin" if user_count == 0 else "user"
+    user = User(id=str(uuid.uuid4()), username=username, password_hash=hash_password(data.password), role=role)
     db.add(user)
     await db.commit()
     await db.refresh(user)

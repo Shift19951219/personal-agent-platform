@@ -70,7 +70,7 @@ async function testConnection() {
         </div>
         <div>
           <h2 class="font-medium text-gray-800">关于</h2>
-          <p class="text-sm text-gray-500 mt-0.5">Personal Agent Platform v1.0</p>
+          <p class="text-sm text-gray-500 mt-0.5">Personal Agent Platform v1.1.0</p>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-3 text-sm">

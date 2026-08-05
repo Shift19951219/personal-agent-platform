@@ -16,14 +16,17 @@ import uuid, json, httpx
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
 class ReportGenerate(BaseModel):
-    type: str  # weekly, monthly, yearly
+    type: str  # daily, weekly, monthly, yearly
 
 class ReportUpdate(BaseModel):
     content: Optional[str] = None
 
 def get_period_range(report_type: str):
     now = datetime.utcnow()
-    if report_type == "weekly":
+    if report_type == "daily":
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        end = start + timedelta(days=1)
+    elif report_type == "weekly":
         start = now - timedelta(days=now.weekday() + 7)
         end = start + timedelta(days=7)
     elif report_type == "monthly":
@@ -120,7 +123,7 @@ async def generate_report(data: ReportGenerate, db: AsyncSession = Depends(get_d
         "items": [{"title": l.title, "category": l.category, "status": l.status} for l in learnings[:20]]
     }
 
-    period_label = {"weekly": "周报", "monthly": "月报", "yearly": "年报"}.get(data.type, "报告")
+    period_label = {"daily": "日报", "weekly": "周报", "monthly": "月报", "yearly": "年报"}.get(data.type, "报告")
     date_range = f"{start.strftime('%Y-%m-%d')} ~ {end.strftime('%Y-%m-%d')}"
 
     content = await generate_with_llm(period_label, date_range, tasks_summary, learnings_summary, tasks, learnings)

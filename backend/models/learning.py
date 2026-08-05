@@ -16,6 +16,7 @@ class Learning(Base):
     time_spent_minutes: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(20), default="planning")  # planning, learning, done
     tags: Mapped[dict] = mapped_column(JSON, default=list)
+    file_path: Mapped[str] = mapped_column(String(1000), default="")
     report_id: Mapped[str] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

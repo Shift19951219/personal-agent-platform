@@ -12,7 +12,16 @@ export const tasksApi = {
 
 export const learningsApi = {
   list: (category?: string) => api.get('/learnings', { params: { category } }),
-  create: (data: any) => api.post('/learnings', data),
+  create: (data: any, file?: File) => {
+    const fd = new FormData()
+    fd.append('title', data.title || '')
+    fd.append('content', data.content || '')
+    fd.append('category', data.category || 'other')
+    fd.append('source_url', data.source_url || '')
+    fd.append('tags', (data.tags || []).join(','))
+    if (file) fd.append('file', file)
+    return api.post('/learnings', fd)
+  },
   update: (id: string, data: any) => api.put(`/learnings/${id}`, data),
   delete: (id: string) => api.delete(`/learnings/${id}`),
   stats: () => api.get('/learnings/stats/summary'),

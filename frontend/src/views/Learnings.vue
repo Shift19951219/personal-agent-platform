@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { learningsApi } from '../api'
+import DocxViewer from '../components/DocxViewer.vue'
 
 const learnings = ref<any[]>([])
 const showForm = ref(false)
 const form = ref({ title: '', content: '', category: 'other', source_url: '', tags: '' })
+const formFile = ref<File | null>(null)
 const searchQuery = ref('')
 const activeFilter = ref('')
+const expandedId = ref<string | null>(null)
+const preview = ref<{ src: string; filename: string } | null>(null)
 
 onMounted(() => load())
 async function load() {
@@ -15,10 +19,21 @@ async function load() {
 }
 async function create() {
   if (!form.value.title) return
-  await learningsApi.create({ ...form.value, tags: form.value.tags.split(',').map(s => s.trim()).filter(Boolean) })
+  await learningsApi.create({
+    title: form.value.title,
+    content: form.value.content,
+    category: form.value.category,
+    source_url: form.value.source_url,
+    tags: form.value.tags.split(',').map((s: string) => s.trim()).filter(Boolean),
+  }, formFile.value || undefined)
   form.value = { title: '', content: '', category: 'other', source_url: '', tags: '' }
+  formFile.value = null
   showForm.value = false
   load()
+}
+
+function onFileChange(e: Event) {
+  formFile.value = (e.target as HTMLInputElement).files?.[0] || null
 }
 async function changeStatus(item: any, status: string) { await learningsApi.update(item.id, { status }); load() }
 async function del(id: string) { if (!confirm('确认删除？')) return; await learningsApi.delete(id); load() }
@@ -72,6 +87,11 @@ const filteredLearnings = computed(() => {
         <input v-model="form.source_url" placeholder="来源链接（可选）" class="input flex-1" />
       </div>
       <input v-model="form.tags" placeholder="标签，逗号分隔" class="input" />
+      <div>
+        <label class="text-sm text-gray-500 mb-1 block">附件（可选）</label>
+        <input type="file" class="text-sm text-gray-600" @change="onFileChange" />
+        <span v-if="formFile" class="text-xs text-gray-400 ml-2">{{ formFile.name }}</span>
+      </div>
       <button @click="create" class="btn-primary">添加</button>
     </div>
 
@@ -104,26 +124,34 @@ const filteredLearnings = computed(() => {
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div v-for="l in filteredLearnings" :key="l.id" class="card p-5 group hover:border-amber-200">
+      <div v-for="l in filteredLearnings" :key="l.id" class="card p-5 group hover:border-amber-200 cursor-pointer" @click="expandedId = expandedId === l.id ? null : l.id">
         <div class="flex items-start justify-between mb-3">
           <h3 class="font-medium text-gray-800">{{ l.title }}</h3>
           <span :class="l.status === 'done' ? 'tag-green' : l.status === 'learning' ? 'tag-amber' : 'tag-blue'">{{ l.status === 'done' ? '已完成' : l.status === 'learning' ? '学习中' : '计划中' }}</span>
         </div>
-        <p v-if="l.content" class="text-sm text-gray-500 line-clamp-2 mb-3 leading-relaxed">{{ l.content }}</p>
+        <p v-if="l.content && expandedId !== l.id" class="text-sm text-gray-500 line-clamp-2 mb-3 leading-relaxed">{{ l.content }}</p>
+        <div v-if="expandedId === l.id" class="text-sm text-gray-700 whitespace-pre-wrap leading-7 mb-3">{{ l.content || '(无内容)' }}</div>
+        <div v-if="l.file_path && expandedId === l.id" class="text-sm text-gray-500 mb-2 flex items-center gap-2">
+          <span class="text-gray-600">📎 {{ l.file_path.split('/').pop()?.replace(/^[a-f0-9-]+_/, '') }}</span>
+          <button @click.stop="preview = { src: '/api/files/' + l.file_path.split('/').pop(), filename: l.file_path.split('/').pop()?.replace(/^[a-f0-9-]+_/, '') || '' }" class="text-xs text-amber-600 hover:underline">在线预览</button>
+          <a :href="'/api/files/' + l.file_path.split('/').pop()" download class="text-xs text-gray-400 hover:underline">⬇ 下载</a>
+        </div>
         <div class="flex items-center gap-2 text-xs text-gray-400 flex-wrap">
           <span class="bg-warm-50 px-2 py-0.5 rounded">{{ catLabel[l.category] || l.category }}</span>
           <span v-if="l.time_spent_minutes">· {{ Math.round(l.time_spent_minutes / 60 * 10) / 10 }}h</span>
-          <span v-if="l.source_url">· <a :href="l.source_url" target="_blank" class="text-amber-600 hover:underline">来源</a></span>
+          <span v-if="l.source_url">· <a :href="l.source_url" target="_blank" class="text-amber-600 hover:underline" @click.stop>来源</a></span>
         </div>
         <div v-if="l.tags?.length" class="flex gap-1.5 mt-2">
           <span v-for="tag in l.tags" :key="tag" class="tag-blue">{{ tag }}</span>
         </div>
-        <div class="flex gap-3 mt-4 pt-3 border-t border-warm-100 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div class="flex gap-3 mt-4 pt-3 border-t border-warm-100 opacity-0 group-hover:opacity-100 transition-opacity" @click.stop>
           <button v-if="l.status !== 'learning'" @click="changeStatus(l, 'learning')" class="text-xs text-amber-600 hover:underline font-medium">开始学习</button>
           <button v-if="l.status !== 'done'" @click="changeStatus(l, 'done')" class="text-xs text-green-600 hover:underline font-medium">完成</button>
           <button @click="del(l.id)" class="text-xs text-red-500 hover:underline ml-auto font-medium">删除</button>
         </div>
       </div>
     </div>
+
+    <DocxViewer :src="preview?.src || ''" :visible="!!preview" :filename="preview?.filename || ''" @close="preview = null" />
   </div>
 </template>

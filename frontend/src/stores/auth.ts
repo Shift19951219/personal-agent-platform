@@ -5,6 +5,7 @@ import { authApi } from '../api'
 export interface AuthUser {
   id: string
   username: string
+  role?: string
 }
 
 export const useAuthStore = defineStore('auth', () => {

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from pydantic import BaseModel, Field
@@ -8,7 +8,8 @@ from models.database import get_db
 from models.learning import Learning
 from models.user import User
 from routes.auth import get_current_user
-import uuid
+from config import UPLOAD_DIR
+import uuid, os
 
 router = APIRouter(prefix="/api/learnings", tags=["learnings"])
 
@@ -37,10 +38,27 @@ async def list_learnings(category: Optional[str] = None, db: AsyncSession = Depe
     return result.scalars().all()
 
 @router.post("")
-async def create_learning(data: LearningCreate, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
-    learning = Learning(id=str(uuid.uuid4()), title=data.title, content=data.content,
-                        category=data.category, source_url=data.source_url, tags=data.tags,
-                        user_id=user.id,
+async def create_learning(
+    title: str = Form(...),
+    content: str = Form(""),
+    category: str = Form("other"),
+    source_url: str = Form(""),
+    tags: str = Form(""),
+    file: UploadFile = File(None),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    tag_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
+    file_path = ""
+    if file and file.filename:
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
+        file_path = os.path.join(UPLOAD_DIR, f"{uuid.uuid4()}_{file.filename}")
+        content_bytes = await file.read()
+        with open(file_path, "wb") as f:
+            f.write(content_bytes)
+    learning = Learning(id=str(uuid.uuid4()), title=title, content=content,
+                        category=category, source_url=source_url, tags=tag_list,
+                        file_path=file_path, user_id=user.id,
                         created_at=datetime.utcnow(), updated_at=datetime.utcnow())
     db.add(learning)
     await db.commit()
@@ -68,6 +86,8 @@ async def delete_learning(learning_id: str, db: AsyncSession = Depends(get_db), 
     learning = result.scalar_one_or_none()
     if not learning:
         raise HTTPException(status_code=404, detail="Not found")
+    if learning.file_path and os.path.exists(learning.file_path):
+        os.remove(learning.file_path)
     await db.delete(learning)
     await db.commit()
     return {"ok": True}

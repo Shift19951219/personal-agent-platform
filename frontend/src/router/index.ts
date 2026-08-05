@@ -12,6 +12,7 @@ const router = createRouter({
     { path: '/reports', name: 'Reports', component: () => import('../views/Reports.vue') },
     { path: '/goals', name: 'Goals', component: () => import('../views/Goals.vue') },
     { path: '/settings', name: 'Settings', component: () => import('../views/Settings.vue') },
+    { path: '/admin', name: 'Admin', component: () => import('../views/Admin.vue') },
   ]
 })
 

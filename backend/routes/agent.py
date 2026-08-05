@@ -16,6 +16,8 @@ import httpx, json, re
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
 
+chat_history: dict[str, list[dict]] = {}
+
 class ChatRequest(BaseModel):
     message: str
 
@@ -98,6 +100,14 @@ async def build_context(db: AsyncSession, user_id: str) -> str:
 async def chat(data: ChatRequest, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
     context = await build_context(db, user.id)
 
+    if user.id not in chat_history:
+        chat_history[user.id] = [{"role": "system", "content": SYSTEM_PROMPT}]
+
+    chat_history[user.id].append({"role": "user", "content": f"当前上下文:\n{context}\n\n用户: {data.message}"})
+
+    if len(chat_history[user.id]) > 21:
+        chat_history[user.id] = chat_history[user.id][:1] + chat_history[user.id][-20:]
+
     if not LLM_API_KEY:
         return ChatResponse(reply=handle_local(data.message))
 
@@ -108,32 +118,26 @@ async def chat(data: ChatRequest, db: AsyncSession = Depends(get_db), user: User
                 headers={"Authorization": f"Bearer {LLM_API_KEY}", "Content-Type": "application/json"},
                 json={
                     "model": LLM_MODEL,
-                    "messages": [
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": f"当前上下文:\n{context}\n\n用户: {data.message}"}
-                    ],
+                    "messages": chat_history[user.id],
                     "temperature": 0.7,
                     "max_tokens": 4096
                 }
             )
             resp.raise_for_status()
             reply = resp.json()["choices"][0]["message"]["content"]
+            chat_history[user.id].append({"role": "assistant", "content": reply})
 
             actions = parse_actions(reply)
             for act in actions:
                 if act.get("action") == "search_web":
                     search_result = await search_web(act["params"]["query"])
+                    chat_history[user.id].append({"role": "user", "content": f"这是搜索「{act['params']['query']}」的结果，请据此回答用户问题：\n\n{search_result}"})
                     second = await client.post(
                         f"{LLM_BASE_URL}/chat/completions",
                         headers={"Authorization": f"Bearer {LLM_API_KEY}", "Content-Type": "application/json"},
                         json={
                             "model": LLM_MODEL,
-                            "messages": [
-                                {"role": "system", "content": SYSTEM_PROMPT},
-                                {"role": "user", "content": f"当前上下文:\n{context}\n\n用户: {data.message}"},
-                                {"role": "assistant", "content": reply},
-                                {"role": "user", "content": f"这是搜索「{act['params']['query']}」的结果，请据此回答用户问题：\n\n{search_result}"}
-                            ],
+                            "messages": chat_history[user.id],
                             "temperature": 0.7,
                             "max_tokens": 4096
                         }
