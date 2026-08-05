@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime
 from models.database import get_db
@@ -13,7 +13,7 @@ import uuid
 router = APIRouter(prefix="/api/goals", tags=["goals"])
 
 class GoalCreate(BaseModel):
-    title: str
+    title: str = Field(..., min_length=1)
     description: str = ""
     type: str = "work"
     target_metric: float = 100.0

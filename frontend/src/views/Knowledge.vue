@@ -7,6 +7,8 @@ const searchQuery = ref('')
 const showAddUrl = ref(false)
 const urlForm = ref({ url: '', tags: '' })
 const showDetail = ref<any>(null)
+const uploading = ref(false)
+const uploadError = ref('')
 
 onMounted(load)
 async function load() { const { data } = await documentsApi.list(); docs.value = data }
@@ -35,8 +37,17 @@ async function del(id: string) { if (!confirm('确认删除？')) return; await 
 async function handleUpload(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (!file) return
-  await documentsApi.upload(file)
-  load()
+  uploadError.value = ''
+  uploading.value = true
+  try {
+    await documentsApi.upload(file)
+    load()
+  } catch (err: any) {
+    uploadError.value = err?.response?.data?.detail || '上传失败，请检查文件格式或网络连接'
+  } finally {
+    uploading.value = false
+    ;(e.target as HTMLInputElement).value = ''
+  }
 }
 
 const typeLabel: Record<string, string> = { url: 'URL', pdf: 'PDF', word: 'Word', md: 'Markdown', doc: 'Word', docx: 'Word' }
@@ -50,11 +61,13 @@ const typeIcon: Record<string, string> = { url: '🌐', pdf: '📄', word: '📝
       <div class="flex gap-3">
         <button @click="showAddUrl = !showAddUrl" class="btn-ghost">+ 添加 URL</button>
         <label class="btn-primary cursor-pointer">
-          + 上传文档
+          {{ uploading ? '上传中...' : '+ 上传文档' }}
           <input type="file" accept=".pdf,.doc,.docx,.md,.txt" @change="handleUpload" class="hidden" />
         </label>
       </div>
     </div>
+
+    <p v-if="uploadError" class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-2 mb-6">{{ uploadError }}</p>
 
     <div v-if="showAddUrl" class="card p-5 mb-6 space-y-4">
       <input v-model="urlForm.url" placeholder="输入网页 URL..." class="input" @keydown.enter="addUrl" />

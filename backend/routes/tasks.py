@@ -13,7 +13,7 @@ import uuid
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 class TaskCreate(BaseModel):
-    title: str
+    title: str = Field(..., min_length=1, description="任务标题")
     description: str = ""
     priority: str = "medium"
     due_date: Optional[datetime] = None

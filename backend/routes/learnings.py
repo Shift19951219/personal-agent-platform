@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import datetime
 from models.database import get_db
@@ -13,7 +13,7 @@ import uuid
 router = APIRouter(prefix="/api/learnings", tags=["learnings"])
 
 class LearningCreate(BaseModel):
-    title: str
+    title: str = Field(..., min_length=1)
     content: str = ""
     category: str = "other"
     source_url: str = ""

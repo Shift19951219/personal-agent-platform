@@ -64,12 +64,16 @@ async def upload_file(file: UploadFile = File(...), db: AsyncSession = Depends(g
         from PyPDF2 import PdfReader
         reader = PdfReader(file_path)
         text = "\n".join(p.extract_text() or "" for p in reader.pages)[:50000]
-    elif ext in ("doc", "docx"):
+    elif ext == "docx":
         from docx import Document as DocxDocument
         d = DocxDocument(file_path)
         text = "\n".join(p.text for p in d.paragraphs)[:50000]
-    elif ext == "md":
+    elif ext in ("md", "txt"):
         text = content.decode("utf-8", errors="replace")[:50000]
+    elif ext == "doc":
+        raise HTTPException(status_code=400, detail="不支持旧版 .doc 格式，请转换为 .docx 后上传")
+    else:
+        raise HTTPException(status_code=400, detail=f"不支持的文件格式：.{ext}，支持 .pdf / .docx / .md / .txt")
 
     doc = Document(id=str(uuid.uuid4()), title=file.filename, type=ext or "other",
                    file_path=file_path, content_text=text, tags=[],

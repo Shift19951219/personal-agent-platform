@@ -1,0 +1,25 @@
+version: "3.8"
+services:
+  backend:
+    build: ./backend
+    container_name: agent-backend-test
+    volumes:
+      - ./backend/data-test:/app/data
+    environment:
+      - LLM_API_KEY=${LLM_API_KEY}
+      - LLM_BASE_URL=${LLM_BASE_URL}
+      - LLM_MODEL=${LLM_MODEL}
+      - DATABASE_URL=sqlite+aiosqlite:///./data/test.db
+      - CORS_ORIGINS=http://192.168.84.10:3001
+    ports:
+      - "8081:8080"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: agent-frontend-test
+    depends_on:
+      - backend
+    ports:
+      - "3001:80"
+    restart: unless-stopped
