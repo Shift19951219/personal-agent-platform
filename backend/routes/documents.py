@@ -8,6 +8,7 @@ from models.database import get_db
 from models.document import Document
 from models.user import User
 from routes.auth import get_current_user
+from search_engine import search_documents
 from config import UPLOAD_DIR
 import uuid, os, httpx, re
 from bs4 import BeautifulSoup
@@ -100,8 +101,10 @@ async def delete_document(doc_id: str, db: AsyncSession = Depends(get_db), user:
     return {"ok": True}
 
 @router.get("/search/semantic")
-async def search_documents(q: str, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
-    stmt = select(Document).where(Document.user_id == user.id).where(
-        Document.content_text.contains(q) | Document.title.contains(q)).limit(10)
+async def search_docs_semantic(q: str, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
+    stmt = select(Document).where(Document.user_id == user.id).order_by(Document.created_at.desc()).limit(100)
     result = await db.execute(stmt)
-    return result.scalars().all()
+    all_docs = result.scalars().all()
+    if not q.strip():
+        return all_docs[:10]
+    return search_documents(q, all_docs[:100], top_k=10)

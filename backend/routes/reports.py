@@ -10,7 +10,8 @@ from models.task import Task
 from models.learning import Learning
 from models.user import User
 from routes.auth import get_current_user
-import uuid, json
+from config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
+import uuid, json, httpx
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
@@ -33,6 +34,57 @@ def get_period_range(report_type: str):
         start = datetime(now.year - 1, 1, 1)
         end = datetime(now.year, 1, 1)
     return start, end
+
+
+async def generate_with_llm(label: str, date_range: str, tasks_summary: dict, learnings_summary: dict, tasks: list, learnings: list) -> str:
+    if not LLM_API_KEY:
+        return build_template(label, date_range, tasks_summary, learnings_summary, tasks, learnings)
+
+    data_block = json.dumps({"tasks": tasks_summary, "learnings": learnings_summary}, ensure_ascii=False, indent=2)
+
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            resp = await client.post(
+                f"{LLM_BASE_URL}/chat/completions",
+                headers={"Authorization": f"Bearer {LLM_API_KEY}", "Content-Type": "application/json"},
+                json={
+                    "model": LLM_MODEL,
+                    "messages": [
+                        {"role": "system", "content": "你是专业的工作报告生成助手。根据提供的数据，生成结构清晰、有洞察力的工作报告。用中文 Markdown 格式。不要编造数据，基于统计给出分析。"},
+                        {"role": "user", "content": f"请生成一份{label}（{date_range}）：\n\n{data_block}\n\n要求：总体概览、任务亮点与进展、学习收获与不足、下阶段规划。直接输出 Markdown 格式。用 emoji 点缀。"}
+                    ],
+                    "temperature": 0.6,
+                    "max_tokens": 2048
+                }
+            )
+            resp.raise_for_status()
+            content = resp.json()["choices"][0]["message"]["content"]
+            return f"# {label} ({date_range})\n\n{content}"
+    except Exception:
+        return build_template(label, date_range, tasks_summary, learnings_summary, tasks, learnings)
+
+
+def build_template(label: str, date_range: str, tasks_summary: dict, learnings_summary: dict, tasks: list, learnings: list) -> str:
+    content = f"""# {label} ({date_range})
+
+## 工作总结
+
+- 总任务数：{tasks_summary['total']}
+- 已完成：{tasks_summary['done']}
+- 进行中：{tasks_summary['doing']}
+
+### 详细任务
+"""
+    for t in tasks[:20]:
+        icon = "✅" if t.status == "done" else ("🔄" if t.status == "doing" else "⬜")
+        content += f"- {icon} {t.title} (耗时: {t.time_spent_minutes}min)\n"
+
+    content += f"\n## 学习总结\n\n- 总学习项：{learnings_summary['total']}\n- 已完成：{learnings_summary['done']}\n- 总学习时长：{learnings_summary['total_minutes']} 分钟\n\n"
+    for l in learnings[:20]:
+        icon = "✅" if l.status == "done" else ("🔄" if l.status == "learning" else "📋")
+        content += f"- {icon} {l.title} ({l.category})\n"
+    return content
+
 
 @router.get("")
 async def list_reports(type: Optional[str] = None, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
@@ -69,24 +121,9 @@ async def generate_report(data: ReportGenerate, db: AsyncSession = Depends(get_d
     }
 
     period_label = {"weekly": "周报", "monthly": "月报", "yearly": "年报"}.get(data.type, "报告")
-    content = f"""# {period_label} ({start.strftime("%Y-%m-%d")} ~ {end.strftime("%Y-%m-%d")})
+    date_range = f"{start.strftime('%Y-%m-%d')} ~ {end.strftime('%Y-%m-%d')}"
 
-## 工作总结
-
-- 总任务数：{tasks_summary['total']}
-- 已完成：{tasks_summary['done']}
-- 进行中：{tasks_summary['doing']}
-
-### 详细任务
-"""
-    for t in tasks[:20]:
-        icon = "✅" if t.status == "done" else ("🔄" if t.status == "doing" else "⬜")
-        content += f"- {icon} {t.title} (耗时: {t.time_spent_minutes}min)\n"
-
-    content += f"\n## 学习总结\n\n- 总学习项：{learnings_summary['total']}\n- 已完成：{learnings_summary['done']}\n- 总学习时长：{learnings_summary['total_minutes']} 分钟\n\n"
-    for l in learnings[:20]:
-        icon = "✅" if l.status == "done" else ("🔄" if l.status == "learning" else "📋")
-        content += f"- {icon} {l.title} ({l.category})\n"
+    content = await generate_with_llm(period_label, date_range, tasks_summary, learnings_summary, tasks, learnings)
 
     report = Report(id=str(uuid.uuid4()), type=data.type, period_start=start, period_end=end,
                     content=content, tasks_summary=tasks_summary, learnings_summary=learnings_summary,
