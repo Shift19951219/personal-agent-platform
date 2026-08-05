@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.slide-enter-active, .slide-leave-active { transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+.slide-enter-from, .slide-leave-to { transform: translateX(100%); opacity: 0; }
+.fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+.card {
+  @apply bg-white rounded-xl border border-warm-200 shadow-sm hover:shadow-md transition-all duration-200;
+}
+.card-hover {
+  @apply card cursor-pointer hover:border-amber-200 hover:-translate-y-0.5;
+}
+
+.btn {
+  @apply inline-flex items-center justify-center px-4 py-2 rounded-lg font-medium text-sm
+    transition-all duration-200 active:scale-95 focus:outline-none focus:ring-2 focus:ring-amber-200;
+}
+.btn-primary {
+  @apply btn bg-amber-500 text-white hover:bg-amber-600 shadow-sm hover:shadow;
+}
+.btn-ghost {
+  @apply btn text-gray-600 hover:bg-warm-100;
+}
+
+.input {
+  @apply w-full px-3 py-2 rounded-lg border border-warm-300 bg-white
+    placeholder:text-gray-400
+    focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 focus:bg-amber-50/30
+    transition-all text-sm;
+}
+
+.tag { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium; }
+.tag-blue { @apply tag bg-blue-50 text-blue-700; }
+.tag-green { @apply tag bg-green-50 text-green-700; }
+.tag-amber { @apply tag bg-amber-50 text-amber-700; }
+.tag-purple { @apply tag bg-purple-50 text-purple-700; }
+.tag-red { @apply tag bg-red-50 text-red-700; }
+.tag-gray { @apply tag bg-gray-100 text-gray-600; }
+
+.empty-state {
+  @apply flex flex-col items-center justify-center py-16 text-center;
+}
+.empty-state-icon {
+  @apply w-14 h-14 bg-warm-100 rounded-2xl flex items-center justify-center mb-4;
+}
+.empty-state-title {
+  @apply text-gray-700 font-medium mb-1;
+}
+.empty-state-desc {
+  @apply text-gray-400 text-sm;
+}
+
+.page-header {
+  @apply flex items-center justify-between mb-8;
+}
+.page-title {
+  @apply text-2xl font-semibold text-gray-800 tracking-tight;
+}
+
+.stat-card {
+  @apply card p-5;
+}
+.stat-label {
+  @apply text-sm text-gray-500 mb-1;
+}
+.stat-value {
+  @apply text-3xl font-semibold text-gray-800;
+}
+.stat-suffix {
+  @apply text-gray-400 text-sm;
+}
